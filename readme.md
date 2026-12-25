@@ -2,6 +2,8 @@
 
 I use this repository to revisit C++ one small program at a time. Each example has its own `main.cpp` and CMake target. Start with [Hello World](refresher/hello_world/main.cpp), or go straight to the [thread pool comparison](refresher/thread_pool/readme.md).
 
+**Short on time?** Try [Modern C++ for reviewing AI-generated code](learning%20resources/readme.md). The 15-, 30- and 60-minute routes use these examples to practice spotting lifetime bugs, lost errors and changes in numerical behavior.
+
 ## Find an example
 
 | Source | CMake target | What to look for |
