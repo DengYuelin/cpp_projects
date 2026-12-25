@@ -16,7 +16,9 @@ int main() {
   matrix_dynamic(1, 0) = 3.0;
   matrix_dynamic(1, 1) = 4.0;
   std::cout << std::endl << matrix_dynamic << std::endl;
-  matrix_dynamic.resize(2, 3);  // resize will set all entries to zero
+  // resize changes the dimensions. Initialize the entries before printing.
+  matrix_dynamic.resize(2, 3);
+  matrix_dynamic.setZero();
   std::cout << std::endl << matrix_dynamic << std::endl;
   // another way to manually set matrix data
   matrix_dynamic << 1, 2, 3,  //
