@@ -21,3 +21,5 @@ endif()
 if("cxx_std_17" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
   add_subdirectory(refresher/bs_thread_pool)
 endif()
+
+add_subdirectory("learning resources" learning)

@@ -4,6 +4,8 @@ I use this repository to revisit C++ one small program at a time. Each example h
 
 **Short on time?** Try [Modern C++ for reviewing AI-generated code](learning%20resources/readme.md). The 15-, 30- and 60-minute routes use these examples to practice spotting lifetime bugs, lost errors and changes in numerical behavior.
 
+For new material, [run the eight learning exercises](learning%20resources/readme.md#run-the-lessons) in `learning resources/`. Build them together with the `learning_examples` target. The `refresher/` directory holds the earlier examples.
+
 ## Find an example
 
 | Source | CMake target | What to look for |

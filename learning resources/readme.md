@@ -8,6 +8,45 @@ I let the assistant draft boilerplate, list overloads and suggest tests. I choos
 
 For new practice, use **C++17 for everyday reading, C++20 for views and constraints, and selected C++23 library features**. Give C++11 ownership and concurrency rules priority over new syntax. [What can wait](#what-can-wait) lists older idioms to recognize and advanced topics to defer.
 
+## Run the lessons
+
+Start with [references](references/main.cpp), then [ownership](ownership/main.cpp). For each program, predict the output, run it and explain the difference. Each exercise exits with a nonzero status if a check fails, even in a Release build.
+
+| Run in this order | C++ | Question to answer before running |
+| --- | --- | --- |
+| 1. [learn_references](references/main.cpp) | 11 | Which loop changes the original vector when the loop variable is a copy? |
+| 2. [learn_ownership](ownership/main.cpp) | 14 | When a scan contains a negative distance, does cleanup run before or after the catch block? |
+| 3. [learn_captures](captures/main.cpp) | 14 | Why do two lambdas see different thresholds? What keeps a delayed task's input alive? |
+| 4. [learn_synchronization](synchronization/main.cpp) | 11 | What happens if the sensor sets `ready` before the main thread waits? |
+| 5. [learn_completion](completion/main.cpp) | 14 | Can a queue be empty while a task is blocked? Where does an exception surface? |
+| 6. [learn_conversions](conversions/main.cpp) | 11 | How many divisions by two take 5 down to 1 or less? Does starting with 5.0 change that? |
+| 7. [learn_views](views/main.cpp) | 20 | Which values follow a change to the original data? Is a peak of zero different from an empty range? |
+| 8. [learn_errors](errors/main.cpp) | 23 | How much of `"6ms"` does an integer parser consume? |
+
+Run from the repository root. The `ctest` command shows every lesson's output. Substitute any target from the table for `learn_ownership` to run just that program. For hands-on debugging, [step through cleanup in GDB](#step-through-cleanup-in-a-debugger).
+
+**Windows with MinGW-w64 in PowerShell**
+
+```powershell
+cmake -S . -B build/mingw -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/mingw --target learning_examples --parallel 3
+./build/mingw/learning/learn_ownership.exe
+Push-Location build/mingw
+ctest -L learning -V
+Pop-Location
+```
+
+**Ubuntu or WSL with Ninja**
+
+```sh
+cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/linux --target learning_examples --parallel 3
+./build/linux/learning/learn_ownership
+(cd build/linux && ctest -L learning -V)
+```
+
+To rebuild one lesson after an edit, replace `learning_examples` in the build command with its target name. CMake skips lessons whose language or library requirements are unavailable. The lessons use the standard library and the local [ThreadPool](../libs/thread_pool/threadpool.h).
+
 ## Pick a time budget
 
 | Time available | What to do | Stop when you can… |
@@ -20,7 +59,7 @@ Use the examples in this repository. Predict the outcome before opening an answe
 
 ## Copies and borrowed data
 
-Open [the vector example](../refresher/vector/main.cpp). It stores five copies in `sub_vec` and five references to the original integers in `ref_sub_vec`.
+Run [learn_references](references/main.cpp). The integers change in three different places as you switch from `auto` to `auto&` to a copied `std::reference_wrapper`. Then open [the earlier vector example](../refresher/vector/main.cpp). It stores five copies in `sub_vec` and five references to the original integers in `ref_sub_vec`.
 
 **Review this edit.** An assistant replaces the loop that clears `sub_vec` with the first loop below. Which lines change the original vector?
 
@@ -41,13 +80,15 @@ Now imagine a `push_back()` on `int_vec` before that third loop. If the vector r
 
 **Learn RAII first.** RAII stands for *Resource Acquisition Is Initialization*. An object takes responsibility for a resource. Its destructor releases the resource when the object goes out of scope, even during exception unwinding.
 
+In [learn_ownership](ownership/main.cpp), the sensor transfers its scan to the processor. The validator only borrows it. Look for `Scan destroyed` before `Caught negative distance`. The processor owns the scan inside the `try` block, so stack unwinding destroys it before the handler runs.
+
 In [the pool](../libs/thread_pool/threadpool.h), find the braces around the queue lock. Moving `task()` inside those braces would hold the lock throughout arbitrary user code. Other workers would have to wait, and a task trying to enqueue more work could deadlock.
 
 Prefer a value such as `std::vector` for owned data. Use `std::unique_ptr` for exclusive ownership when you need a separately allocated object. Ask who genuinely shares lifetime before accepting `std::shared_ptr`. Sharing ownership does **not** synchronize access to the object. [C++ Core Guidelines on resources](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-resource)
 
 ## Work that runs later
 
-Read the C++14 capture in [the classic pool demo](../refresher/thread_pool/main.cpp).
+Start with [learn_captures](captures/main.cpp). It delays the calls without using threads. Change the second threshold from 20 to 30 and predict which check will fail. Restore it before running the whole suite. Now read the C++14 capture in [the classic pool demo](../refresher/thread_pool/main.cpp).
 
 ```cpp
 pool.enqueue([i, stra = std::move(stra), &strb] {
@@ -70,7 +111,9 @@ In [the comparison](../refresher/bs_thread_pool/main.cpp), the parameter `std::s
 
 ## Completion and failure
 
-Trace [the pool test](../refresher/thread_pool/threadpool_test.cpp) and [the comparison's runPool function](../refresher/bs_thread_pool/main.cpp). Decide whether each proposed simplification preserves behavior.
+In [learn_synchronization](synchronization/main.cpp), both threads use the same mutex. The condition variable wakes a waiting thread, and the predicate checks whether the reading is ready. An early notification is harmless because the flag stays true.
+
+Run [learn_completion](completion/main.cpp) next. A promise holds the only worker until the main thread has inspected the queue. Compare the lines printed by `wait()` and `get()`, then trace [the comparison's runPool function](../refresher/bs_thread_pool/main.cpp). Decide whether each proposed simplification preserves behavior.
 
 | Suggested edit | What goes wrong | Evidence to look for |
 | --- | --- | --- |
@@ -81,6 +124,8 @@ Trace [the pool test](../refresher/thread_pool/threadpool_test.cpp) and [the com
 **Push back on a timing fix.** If an extra sleep makes a test pass, ask which operation guarantees the write is visible before the read. A delay supplies no such guarantee. A worker that calls `wait()` on its own pool is also waiting for itself. [Data races](https://eel.is/c++draft/intro.races) · [Futures](https://eel.is/c++draft/futures.unique.future)
 
 ## A type change in the workload
+
+[learn_conversions](conversions/main.cpp) starts with a calculation you can trace by hand. With integers, 5 becomes 2 and then 1. With doubles, 5.0 becomes 2.5, 1.25 and finally 0.625. The program then repeats the experiment with the benchmark's inputs.
 
 [The shared calculation](../refresher/thread_pool/workload.h) starts with `auto f = 1000000000 + taskid` and repeats `f /= 1.00001` until `f <= 1`. From the repository root, ask GCC to point out conversions without building an executable.
 
@@ -113,21 +158,12 @@ std::string_view prefix(const std::string& name) {
 
 C++20 `std::span` carries a pointer and a length for a contiguous sequence. It borrows the elements. A range algorithm can express the whole operation without manually pairing iterators.
 
-```cpp
-#include <algorithm>
-#include <cassert>
-#include <optional>
-#include <span>
+Run [learn_views](views/main.cpp). Changing one character in the owning string turns the borrowed prefix into `Imu` while its copy remains `imu`. Then the program changes a sensor sample from -2 to 0. Predict the second peak before looking at the output.
 
+```cpp
 std::optional<int> peak(std::span<const int> samples) {
   if (samples.empty()) return std::nullopt;
   return *std::ranges::max_element(samples);
-}
-
-int main() {
-  int data[] = {-7, -2, -9};
-  assert(peak(data) == -2);
-  assert(!peak({}));
 }
 ```
 
@@ -139,51 +175,42 @@ Suppose [terminal_args](../refresher/terminal_args/main.cpp) grows a worker-coun
 
 Use C++17 `std::optional<T>` when absence explains the result. Use C++23 `std::expected<T, E>` when the caller must distinguish reasons for failure. Here the caller can explain whether the input has invalid syntax or falls outside the allowed range.
 
+Run [learn_errors](errors/main.cpp). The example checks nine inputs, including the endpoints, trailing junk, empty text and integer overflow. Find the line where the parser checks how many characters it consumed.
+
 ```cpp
-#include <cassert>
-#include <charconv>
-#include <expected>
-#include <string_view>
-#include <system_error>
-
-enum class Error { syntax, out_of_range };
-
-std::expected<int, Error> workers(std::string_view s) {
-  if (s.empty()) return std::unexpected(Error::syntax);
-  int n = 0;
-  const char* end = s.data() + s.size();
-  auto [next, ec] = std::from_chars(s.data(), end, n);
-  if (ec == std::errc::invalid_argument || next != end)
-    return std::unexpected(Error::syntax);
-  if (ec == std::errc::result_out_of_range || n < 1 || n > 64)
-    return std::unexpected(Error::out_of_range);
-  return n;
-}
-
-int main() {
-  assert(workers("6") == 6);
-  assert(workers("64") == 64);
-  assert(workers("6ms") == std::unexpected(Error::syntax));
-  assert(workers("") == std::unexpected(Error::syntax));
-  assert(workers("-1") == std::unexpected(Error::out_of_range));
-  assert(workers("0") == std::unexpected(Error::out_of_range));
-  assert(workers("65") == std::unexpected(Error::out_of_range));
-  assert(workers("9999999999999999999") == std::unexpected(Error::out_of_range));
-}
+auto [next, ec] = std::from_chars(s.data(), end, n);
+if (ec == std::errc::invalid_argument || next != end)
+  return std::unexpected(Error::syntax);
 ```
 
-**Try removing `next != end`.** Which assertion catches the regression? `std::from_chars` can parse the `6` in `"6ms"` successfully and stop at the `m`. The returned pointer tells you how much input was consumed. [Parsing contract](https://eel.is/c++draft/charconv.from.chars) · [Expected values](https://eel.is/c++draft/expected)
+**Try removing `|| next != end`.** Rebuild `learn_errors` and run it. Which input is marked `FAILED`? Restore the condition and repeat the test.
 
-### Run both exercises
+<details>
+<summary>Why a successful conversion can still be wrong</summary>
 
-From the project root, run `cmake -E make_directory build` if needed. Save the two complete examples as `build/peak.cpp` and `build/workers.cpp`. Compile them with assertions enabled.
+`std::from_chars` reads the `6` in `"6ms"` and stops at the `m`. The conversion succeeds, but the pointer differs from `end`. The caller asked for the entire argument to be a number. [Parsing contract](https://eel.is/c++draft/charconv.from.chars) · [Expected values](https://eel.is/c++draft/expected)
+
+</details>
+
+## Step through cleanup in a debugger
+
+Use the [ownership lesson](ownership/main.cpp) to practice tracing a failure. From the repository root, compile with debug symbols and optimizations off. These commands assume the `build/` directory already exists and GDB is installed.
 
 ```sh
-g++ -std=c++20 -g -Wall -Wextra -Wconversion build/peak.cpp -o build/peak
-g++ -std=c++23 -g -Wall -Wextra -Wconversion build/workers.cpp -o build/workers
+g++ -std=c++14 -g -O0 "learning resources/ownership/main.cpp" -o build/inspect-scan
 ```
 
-Run `./build/peak.exe` and `./build/workers.exe` in PowerShell, or `./build/peak` and `./build/workers` in WSL. Both should exit successfully without printing anything. These are standalone exercises. The repository's CMake targets keep their existing standards.
+Start `gdb -q ./build/inspect-scan.exe` on Windows or `gdb -q ./build/inspect-scan` on Linux. At the GDB prompt, enter each line separately.
+
+```text
+break checkDistances
+run
+bt
+continue
+quit
+```
+
+At the breakpoint, frame 0 is the validator borrowing the scan. Frame 1 is `main`, whose `processor` owns it. After `continue`, check that the destructor runs before the exception handler. Try replacing the negative distance with 1. Cleanup still happens, but the lesson reports that its expected exception never arrived. Restore the negative value when you finish.
 
 ## What can wait
 
@@ -211,8 +238,8 @@ Run `./build/peak.exe` and `./build/workers.exe` in PowerShell, or `./build/peak
 For memory errors and undefined behavior, run this extra check in WSL from the repository root with `build/` present.
 
 ```sh
-g++ -std=c++14 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread -Ilibs/thread_pool refresher/thread_pool/threadpool_test.cpp -o build/pool-check
-./build/pool-check
+g++ -std=c++14 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -pthread -Ilibs/thread_pool "learning resources/completion/main.cpp" -o build/lesson-check
+./build/lesson-check
 ```
 
 For suspected races, use a separate build with `-fsanitize=thread` in place of `-fsanitize=address,undefined`. Sanitizers can only report problems they detect on the paths exercised. [GCC instrumentation options](https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html)
